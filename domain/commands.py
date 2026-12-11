@@ -1,5 +1,5 @@
 """Authorised operations for campus observations and publication."""
-from domain import judgements, passages, publishing, replay, shadow
+from domain import archives, judgements, passages, publishing, replay, shadow
 
 ALL = ("viewer","operator","admin")
 STAFF = ("operator","admin")
@@ -35,9 +35,16 @@ OPERATIONS = {
     "review-readiness":(publishing.explain,STAFF),
     "live-readiness":(publishing.live_readiness,ALL),
     "find-passage":(publishing.search,ALL),
+    "register-archive-roll":(archives.register_roll,STAFF),
+    "register-desk-inquiry":(archives.register_inquiry,STAFF),
+    "pull-shift-roll":(archives.pull_roll,STAFF),
+    "record-paper-answer":(archives.record_paper_answer,STAFF),
+    "replay-desk":(archives.replay_desk,ALL),
+    "lookup-desk-inquiry":(archives.lookup_inquiry,ALL),
+    "archive-roll-status":(archives.roll_status,ALL),
 }
 NO_REPLAY = {key for key,(_,roles) in OPERATIONS.items() if roles == ALL} | {
     "judgement-status","shadow-samples","comparison-failures","review-readiness","inspection-history",
     "expiring-inspections","judgement-coverage","describe-ranker","probe-ranker","comparison-cohort",
-    "publication-incidents","locate-judgement","comparison-coverage"
+    "publication-incidents","locate-judgement","comparison-coverage","archive-roll-status"
 }

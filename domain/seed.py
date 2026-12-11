@@ -1,5 +1,5 @@
 """Fictional museum concourse receiving two versions of a search ranker."""
-from domain import judgements, passages, publishing, replay, shadow
+from domain import archives, judgements, passages, publishing, replay, shadow
 
 NOW = 2_015_000_000
 CAMPUS = "ROOK-ANNEX"
@@ -7,6 +7,10 @@ BOOK = "WINTER-VISITOR-2"
 CONTROL = "SEARCH-BASE"
 UNSAFE = "SEARCH-BOOST"
 SAFE = "SEARCH-REVIEW"
+DESK = "NORTH-DESK"
+SHIFT = "AFTERNOON"
+ROLL_A = "ROLL-JIA"
+ROLL_B = "ROLL-YI"
 LABELS = (
     ("s1","entry kiosk","standard","ENTRY",None),
     ("s2","cloak desk","standard","ENTRY",None),
@@ -46,6 +50,38 @@ def capture_round(conn,proposal):
                              "control":CONTROL,"shadow":proposal,"at":NOW,"query":query})
 
 
+def _inquiry(conn, key, outcome, at, *, first=None, roll=None):
+    body = {"inquiry":key,"campus":CAMPUS,"desk":DESK,"outcome":outcome,"at":at}
+    if first is not None:
+        body["first_passage"] = first
+    if roll is not None:
+        body["roll"] = roll
+    return archives.register_inquiry(conn, body)
+
+
+def archive_demo(conn):
+    """Replay the morning direction desk against the two retained paper rolls."""
+    archives.register_roll(conn,{"roll":ROLL_A,"campus":CAMPUS,"capacity":8,
+                                 "expires_at":NOW+86400})
+    archives.register_roll(conn,{"roll":ROLL_B,"campus":CAMPUS,"capacity":1,
+                                 "expires_at":NOW+3600})
+    for index in range(1,5):
+        _inquiry(conn,f"Q-A{index}","answered",NOW-3600+index,first="RAMP")
+    _inquiry(conn,"Q-N1","no_route",NOW-3500)
+    _inquiry(conn,"Q-N2","no_route",NOW-3400)
+    for index in range(1,4):
+        _inquiry(conn,f"Q-J{index}","pending",NOW-3300+index,roll=ROLL_A)
+    _inquiry(conn,"Q-Y1","pending",NOW-3200,roll=ROLL_B)
+    pull = archives.pull_roll(conn,{"campus":CAMPUS,"desk":DESK,"shift":SHIFT,"at":NOW})
+    supplemented = archives.record_paper_answer(
+        conn,{"inquiry":"Q-J1","shift":SHIFT,"first_passage":"ENTRY","at":NOW+60}
+    )
+    replay_result = archives.replay_desk(
+        conn,{"campus":CAMPUS,"desk":DESK,"shift":SHIFT}
+    )
+    return {"pull":pull,"supplemented":supplemented,"replay":replay_result}
+
+
 def demo(conn):
     reports = []
     for proposal in (UNSAFE,SAFE):
@@ -54,4 +90,5 @@ def demo(conn):
                                         "shadow":proposal,"start":NOW-10,"end":NOW+10}))
     promoted = publishing.promote(conn,{"campus":CAMPUS,"comparison":SAFE,"expected":1,"at":NOW+12})
     answer = publishing.search(conn,{"campus":CAMPUS,"query":"gallery stairs","access":"step_free","at":NOW+15})
-    return {"blocked":reports[0],"candidate":reports[1],"published":promoted,"search":answer}
+    return {"blocked":reports[0],"candidate":reports[1],"published":promoted,"search":answer,
+            "inquiry_archive":archive_demo(conn)}
